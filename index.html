@@ -335,6 +335,27 @@
   /* 提出のお祝い：3Dどらやきが躍動して飛び、CONGRATULATIONS と表示 */
   .celebrate{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;perspective:900px;background:radial-gradient(ellipse at center,rgba(20,64,40,.5),rgba(8,32,20,.74));animation:celBg .45s ease both}
   .celebrate.out{animation:celOut .5s ease forwards}
+  /* スクラッチチャンス（金・銀・銅） */
+  .scr{position:fixed;inset:0;z-index:96;display:flex;align-items:center;justify-content:center;background:rgba(10,20,40,.72);animation:celBg .35s ease both}
+  .scr-card{width:min(320px,86vw);background:#fff;border-radius:20px;padding:18px 18px 16px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.35);animation:scrPop .45s cubic-bezier(.2,1.4,.4,1) both}
+  @keyframes scrPop{from{transform:scale(.6) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+  .scr-ttl{font-weight:800;font-size:22px;color:#d8552c;letter-spacing:.04em}
+  .scr-hint{font-size:12px;color:#777;margin:4px 0 12px}
+  .scr-box{position:relative;height:150px;border-radius:14px;overflow:hidden;touch-action:none}
+  .scr-prize{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800}
+  .scr-prize .medal{width:74px;height:74px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;color:#fff;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18)}
+  .scr-prize .lbl{margin-top:8px;font-size:20px}
+  .scr-gold{background:radial-gradient(circle at 30% 20%,#fff6c8,#ffe27a 55%,#f3c133)}
+  .scr-gold .medal{background:linear-gradient(145deg,#ffd84d,#d49a00)} .scr-gold .lbl{color:#a87300}
+  .scr-silver{background:radial-gradient(circle at 30% 20%,#fff,#e8edf2 60%,#cfd6de)}
+  .scr-silver .medal{background:linear-gradient(145deg,#dfe5ec,#8c96a3)} .scr-silver .lbl{color:#5f6b78}
+  .scr-bronze{background:radial-gradient(circle at 30% 20%,#fff1e4,#f3cfae 60%,#e0a878)}
+  .scr-bronze .medal{background:linear-gradient(145deg,#e8a36a,#9c5a26)} .scr-bronze .lbl{color:#8a4b1c}
+  .scr-box canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+  .scr-box.shine .medal{animation:scrShine .9s ease}
+  @keyframes scrShine{0%{transform:scale(.4)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+  .scr-close{margin-top:14px;border:0;background:#2b3a4a;color:#fff;font-weight:700;border-radius:999px;padding:10px 26px;font-size:15px;visibility:hidden}
+  .scr-close.on{visibility:visible}
   .cel-canvas{width:300px;height:300px;max-width:76vw;max-height:42vh;display:block}
   @keyframes celBg{from{opacity:0}to{opacity:1}}
   @keyframes celOut{to{opacity:0}}
@@ -598,6 +619,51 @@ function celebrate(){
   loadThree(function(){ try{ build3DDora(document.getElementById('celCanvas')); }catch(e){} });
   setTimeout(function(){ c.className='celebrate out'; }, 3200);
   setTimeout(function(){ stopDora(); if(c.parentNode) c.parentNode.removeChild(c); }, 3750);
+}
+
+// ===== スクラッチチャンス：在庫確認の提出後に1回。金・銀・銅がランダム（音はすべて自作の合成音） =====
+var SCR_SND={
+  scratch:[[2400,0,0.025,'square',0.025],[1700,0.012,0.025,'square',0.02]],
+  bronze:[[523,0,0.12,'triangle',0.16],[659,0.1,0.22,'sine',0.15]],
+  silver:[[659,0,0.1,'triangle',0.16],[880,0.09,0.1,'triangle',0.16],[1175,0.18,0.3,'sine',0.15]],
+  gold:[[784,0,0.09,'triangle',0.17],[988,0.08,0.09,'triangle',0.17],[1175,0.16,0.09,'triangle',0.17],[1568,0.24,0.12,'triangle',0.18],[1568,0.4,0.08,'sine',0.14],[2093,0.48,0.5,'sine',0.17]]
+};
+function scrSfx(n){ if(MUTED) return; var seq=SCR_SND[n], c=ac(); if(!seq||!c) return;
+  if(c.state==='suspended'){ try{ c.resume(); }catch(e){} }
+  for(var i=0;i<seq.length;i++){ var s=seq[i]; tone(s[0],s[1],s[2],s[3],s[4]); } }
+function scratchChance(){
+  var r=Math.random(), tier = r<0.1?'gold' : r<0.4?'silver' : 'bronze';
+  var name={gold:'金',silver:'銀',bronze:'銅'}[tier];
+  var msg={gold:'大当たり！',silver:'当たり！',bronze:'当たり'}[tier];
+  var o=document.createElement('div'); o.className='scr';
+  o.innerHTML='<div class="scr-card"><div class="scr-ttl">スクラッチチャンス！</div>'+
+    '<div class="scr-hint">指でこすって削ってください</div>'+
+    '<div class="scr-box"><div class="scr-prize scr-'+tier+'"><div class="medal">'+name+'</div><div class="lbl">'+name+' '+msg+'</div></div><canvas></canvas></div>'+
+    '<button class="scr-close">とじる</button></div>';
+  document.body.appendChild(o);
+  var box=o.querySelector('.scr-box'), cv=o.querySelector('canvas'), btn=o.querySelector('.scr-close');
+  var dpr=window.devicePixelRatio||1, W=box.clientWidth, H=box.clientHeight;
+  cv.width=W*dpr; cv.height=H*dpr; var g=cv.getContext('2d'); g.scale(dpr,dpr);
+  var gr=g.createLinearGradient(0,0,W,H); gr.addColorStop(0,'#b9c0c8'); gr.addColorStop(.5,'#e6eaee'); gr.addColorStop(1,'#a7aeb7');
+  g.fillStyle=gr; g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(255,255,255,.55)'; g.font='bold 18px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText('SCRATCH  ★  SCRATCH',W/2,H/2);
+  g.globalCompositeOperation='destination-out'; g.lineCap='round'; g.lineJoin='round'; g.lineWidth=34;
+  var down=false, last=null, lastSnd=0, done=false, moves=0;
+  function pos(e){ var b=cv.getBoundingClientRect(); return {x:e.clientX-b.left, y:e.clientY-b.top}; }
+  function cleared(){ var d=g.getImageData(0,0,cv.width,cv.height).data, n=0, t=0;
+    for(var i=3;i<d.length;i+=64){ t++; if(d[i]===0) n++; } return n/t; }
+  function reveal(){ if(done) return; done=true;
+    cv.style.transition='opacity .4s'; cv.style.opacity='0'; box.classList.add('shine');
+    scrSfx(tier); if(tier!=='bronze') burstConfetti(); if(tier==='gold') setTimeout(burstConfetti,500);
+    btn.classList.add('on'); }
+  function draw(p){ g.beginPath(); if(last){ g.moveTo(last.x,last.y); } else { g.moveTo(p.x,p.y); } g.lineTo(p.x+0.1,p.y+0.1); g.stroke(); last=p;
+    var now=Date.now(); if(now-lastSnd>70){ scrSfx('scratch'); lastSnd=now; }
+    if(++moves%8===0 && cleared()>0.5) reveal(); }
+  cv.addEventListener('pointerdown',function(e){ if(done) return; down=true; last=null; try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(pos(e)); });
+  cv.addEventListener('pointermove',function(e){ if(down&&!done) draw(pos(e)); });
+  cv.addEventListener('pointerup',function(){ down=false; last=null; if(!done&&cleared()>0.5) reveal(); });
+  btn.addEventListener('click',function(){ o.style.transition='opacity .3s'; o.style.opacity='0'; setTimeout(function(){ if(o.parentNode) o.parentNode.removeChild(o); },320); });
 }
 
 function fmt(n){ if(n==null) return "—"; n=Math.round(n*10)/10; return (""+n).replace(/\B(?=(\d{3})+(?!\d))/g,","); }
@@ -937,7 +1003,7 @@ function submitCheck(){
   var btn=document.querySelector('.subbtn'); if(btn){ btn.textContent='送信中…'; btn.className='subbtn busy'; }
   gasJsonp({action:'submitcheck',name:name,weekday:wd,scope:sc.join('・'),done:done,total:due.length,undone:undone.join('、')},function(resp){
     if(btn){ btn.textContent='提出'; btn.className='subbtn'; }
-    if(resp&&resp.ok){ celebrate(); toast('提出しました（'+name+' ・ '+done+'/'+due.length+'件）'); }
+    if(resp&&resp.ok){ celebrate(); setTimeout(scratchChance, 3900); toast('提出しました（'+name+' ・ '+done+'/'+due.length+'件）'); }
     else toast(saveErr(resp));
   });
 }
