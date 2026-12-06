@@ -351,6 +351,10 @@
   .scr-silver .medal{background:linear-gradient(145deg,#dfe5ec,#8c96a3)} .scr-silver .lbl{color:#5f6b78}
   .scr-bronze{background:radial-gradient(circle at 30% 20%,#fff1e4,#f3cfae 60%,#e0a878)}
   .scr-bronze .medal{background:linear-gradient(145deg,#e8a36a,#9c5a26)} .scr-bronze .lbl{color:#8a4b1c}
+  .scr-kyo{background:radial-gradient(circle at 30% 20%,#5b4a7a,#2a1f3d 60%,#140e20)}
+  .scr-kyo .medal{background:linear-gradient(145deg,#7a4bb0,#2b1645);box-shadow:0 0 18px rgba(170,90,255,.6)} .scr-kyo .lbl{color:#e6d6ff;letter-spacing:.06em}
+  .scr-box.shine .scr-kyo .medal{animation:scrKyo .9s ease}
+  @keyframes scrKyo{0%{transform:scale(.4) rotate(0)}30%{transform:translateX(-6px) rotate(-8deg)}50%{transform:translateX(6px) rotate(8deg)}70%{transform:translateX(-4px)}100%{transform:none}}
   .scr-box canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
   .scr-box.shine .medal{animation:scrShine .9s ease}
   @keyframes scrShine{0%{transform:scale(.4)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
@@ -641,13 +645,13 @@ function scrSfx(n){ if(MUTED) return; var c=ac(); if(!c) return;
   var seq=SCR_SND[n]; if(!seq) return;
   for(var i=0;i<seq.length;i++){ var s=seq[i]; tone(s[0],s[1],s[2],s[3],s[4]); } }
 function scratchChance(){
-  var r=Math.random(), tier = r<0.1?'gold' : r<0.4?'silver' : 'bronze';
-  var name={gold:'金',silver:'銀',bronze:'銅'}[tier];
-  var msg={gold:'大当たり！',silver:'当たり！',bronze:'当たり'}[tier];
+  var r=Math.random(), tier = r<0.1?'gold' : r<0.4?'silver' : r<0.85?'bronze' : 'kyo';
+  var name={gold:'金',silver:'銀',bronze:'銅',kyo:'凶'}[tier];
+  var msg={gold:'大当たり！',silver:'当たり！',bronze:'当たり',kyo:'ハイパー凶…'}[tier];
   var o=document.createElement('div'); o.className='scr';
   o.innerHTML='<div class="scr-card"><div class="scr-ttl">スクラッチチャンス！</div>'+
     '<div class="scr-hint">指でこすって削ってください</div>'+
-    '<div class="scr-box"><div class="scr-prize scr-'+tier+'"><div class="medal">'+name+'</div><div class="lbl">'+name+' '+msg+'</div></div><canvas></canvas></div>'+
+    '<div class="scr-box"><div class="scr-prize scr-'+tier+'"><div class="medal">'+name+'</div><div class="lbl">'+(tier==='kyo'?msg:name+' '+msg)+'</div></div><canvas></canvas></div>'+
     '<button class="scr-close">とじる</button></div>';
   document.body.appendChild(o); scrSfx('vo_chance');
   var box=o.querySelector('.scr-box'), cv=o.querySelector('canvas'), btn=o.querySelector('.scr-close');
@@ -664,7 +668,7 @@ function scratchChance(){
     for(var i=3;i<d.length;i+=64){ t++; if(d[i]===0) n++; } return n/t; }
   function reveal(){ if(done) return; done=true;
     cv.style.transition='opacity .4s'; cv.style.opacity='0'; box.classList.add('shine');
-    if(tier!=='bronze') burstConfetti(); if(tier==='gold') setTimeout(burstConfetti,500);
+    if(tier==='gold'||tier==='silver') burstConfetti(); if(tier==='gold') setTimeout(burstConfetti,500);
     btn.classList.add('on'); }
   function draw(p){ g.beginPath(); if(last){ g.moveTo(last.x,last.y); } else { g.moveTo(p.x,p.y); } g.lineTo(p.x+0.1,p.y+0.1); g.stroke(); last=p;
     
