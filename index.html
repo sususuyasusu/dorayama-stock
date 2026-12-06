@@ -628,8 +628,17 @@ var SCR_SND={
   silver:[[659,0,0.1,'triangle',0.16],[880,0.09,0.1,'triangle',0.16],[1175,0.18,0.3,'sine',0.15]],
   gold:[[784,0,0.09,'triangle',0.17],[988,0.08,0.09,'triangle',0.17],[1175,0.16,0.09,'triangle',0.17],[1568,0.24,0.12,'triangle',0.18],[1568,0.4,0.08,'sine',0.14],[2093,0.48,0.5,'sine',0.17]]
 };
-function scrSfx(n){ if(MUTED) return; var seq=SCR_SND[n], c=ac(); if(!seq||!c) return;
+// オリジナル音声（sfx/scr_*.mp3・make_scratch_sounds.py で自作）。読み込めない時は上の合成音で代用
+var SCR_BUF={}, SCR_FILES=['appear','scratch1','scratch2','scratch3','bronze','silver','gold'];
+function scrLoad(){ var c=ac(); if(!c) return; SCR_FILES.forEach(function(n){ if(SCR_BUF[n]) return;
+  fetch('sfx/scr_'+n+'.mp3?v=1').then(function(r){return r.arrayBuffer();}).then(function(a){
+    c.decodeAudioData(a,function(d){ SCR_BUF[n]=d; },function(){}); }).catch(function(){}); }); }
+function scrSfx(n){ if(MUTED) return; var c=ac(); if(!c) return;
   if(c.state==='suspended'){ try{ c.resume(); }catch(e){} }
+  var key = n==='scratch' ? 'scratch'+(1+Math.floor(Math.random()*3)) : n;
+  if(SCR_BUF[key]){ var s=c.createBufferSource(), g=c.createGain(); s.buffer=SCR_BUF[key];
+    g.gain.value = n==='scratch'?0.35:0.9; s.connect(g); g.connect(c.destination); s.start(); return; }
+  var seq=SCR_SND[n]; if(!seq) return;
   for(var i=0;i<seq.length;i++){ var s=seq[i]; tone(s[0],s[1],s[2],s[3],s[4]); } }
 function scratchChance(){
   var r=Math.random(), tier = r<0.1?'gold' : r<0.4?'silver' : 'bronze';
@@ -640,7 +649,7 @@ function scratchChance(){
     '<div class="scr-hint">指でこすって削ってください</div>'+
     '<div class="scr-box"><div class="scr-prize scr-'+tier+'"><div class="medal">'+name+'</div><div class="lbl">'+name+' '+msg+'</div></div><canvas></canvas></div>'+
     '<button class="scr-close">とじる</button></div>';
-  document.body.appendChild(o);
+  document.body.appendChild(o); scrSfx('appear');
   var box=o.querySelector('.scr-box'), cv=o.querySelector('canvas'), btn=o.querySelector('.scr-close');
   var dpr=window.devicePixelRatio||1, W=box.clientWidth, H=box.clientHeight;
   cv.width=W*dpr; cv.height=H*dpr; var g=cv.getContext('2d'); g.scale(dpr,dpr);
@@ -1003,7 +1012,7 @@ function submitCheck(){
   var btn=document.querySelector('.subbtn'); if(btn){ btn.textContent='送信中…'; btn.className='subbtn busy'; }
   gasJsonp({action:'submitcheck',name:name,weekday:wd,scope:sc.join('・'),done:done,total:due.length,undone:undone.join('、')},function(resp){
     if(btn){ btn.textContent='提出'; btn.className='subbtn'; }
-    if(resp&&resp.ok){ celebrate(); setTimeout(scratchChance, 3900); toast('提出しました（'+name+' ・ '+done+'/'+due.length+'件）'); }
+    if(resp&&resp.ok){ celebrate(); scrLoad(); setTimeout(scratchChance, 3900); toast('提出しました（'+name+' ・ '+done+'/'+due.length+'件）'); }
     else toast(saveErr(resp));
   });
 }
