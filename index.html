@@ -631,7 +631,7 @@ var SCR_SND={
 // オリジナル音声（sfx/scr_*.mp3・make_scratch_sounds.py で自作）。読み込めない時は上の合成音で代用
 var SCR_BUF={}, SCR_FILES=['appear','scratch1','scratch2','scratch3','bronze','silver','gold','vo_chance','vo_bronze','vo_silver','vo_gold'];
 function scrLoad(){ var c=ac(); if(!c) return; SCR_FILES.forEach(function(n){ if(SCR_BUF[n]) return;
-  fetch((n.indexOf('vo_')===0?'voice/'+n:'sfx/scr_'+n)+'.mp3?v=1').then(function(r){return r.arrayBuffer();}).then(function(a){
+  fetch((n.indexOf('vo_')===0?'voice/'+n:'sfx/scr_'+n)+'.mp3?v=2').then(function(r){return r.arrayBuffer();}).then(function(a){
     c.decodeAudioData(a,function(d){ SCR_BUF[n]=d; },function(){}); }).catch(function(){}); }); }
 function scrSfx(n){ if(MUTED) return; var c=ac(); if(!c) return;
   if(c.state==='suspended'){ try{ c.resume(); }catch(e){} }
@@ -649,7 +649,7 @@ function scratchChance(){
     '<div class="scr-hint">指でこすって削ってください</div>'+
     '<div class="scr-box"><div class="scr-prize scr-'+tier+'"><div class="medal">'+name+'</div><div class="lbl">'+name+' '+msg+'</div></div><canvas></canvas></div>'+
     '<button class="scr-close">とじる</button></div>';
-  document.body.appendChild(o); scrSfx('appear'); setTimeout(function(){ scrSfx('vo_chance'); }, 250);
+  document.body.appendChild(o); scrSfx('vo_chance');
   var box=o.querySelector('.scr-box'), cv=o.querySelector('canvas'), btn=o.querySelector('.scr-close');
   var dpr=window.devicePixelRatio||1, W=box.clientWidth, H=box.clientHeight;
   cv.width=W*dpr; cv.height=H*dpr; var g=cv.getContext('2d'); g.scale(dpr,dpr);
@@ -667,7 +667,7 @@ function scratchChance(){
     scrSfx(tier); setTimeout(function(){ scrSfx('vo_'+tier); }, tier==='gold'?1500:350); if(tier!=='bronze') burstConfetti(); if(tier==='gold') setTimeout(burstConfetti,500);
     btn.classList.add('on'); }
   function draw(p){ g.beginPath(); if(last){ g.moveTo(last.x,last.y); } else { g.moveTo(p.x,p.y); } g.lineTo(p.x+0.1,p.y+0.1); g.stroke(); last=p;
-    var now=Date.now(); if(now-lastSnd>70){ scrSfx('scratch'); lastSnd=now; }
+    
     if(++moves%8===0 && cleared()>0.5) reveal(); }
   cv.addEventListener('pointerdown',function(e){ if(done) return; down=true; last=null; try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(pos(e)); });
   cv.addEventListener('pointermove',function(e){ if(down&&!done) draw(pos(e)); });
