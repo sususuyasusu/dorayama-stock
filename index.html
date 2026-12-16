@@ -896,6 +896,7 @@ function renderContents(){
   // 発注先セレクト（要発注/商品）
   if(showSup){
     var sups=["すべて"]; DATA.items.forEach(function(it){ if(it.sup && sups.indexOf(it.sup)<0) sups.push(it.sup); });
+    masterSups().forEach(function(nm){ if(sups.indexOf(nm)<0) sups.push(nm); });
     var sel=document.getElementById('supsel');
     if(sel){ sel.innerHTML="";
       sups.forEach(function(sp){ var o=document.createElement('option'); o.value=sp; o.textContent=sp; if(sp===STATE.sup)o.selected=true; sel.appendChild(o); });
@@ -1077,7 +1078,7 @@ function rowEl(it,c){
 }
 function obtnHtml(it){
   if(STATE.tab!=="要発注") return "";   // 発注先/発注サイトは要発注リストのみ
-  var lbl = isUrl(it.ref) ? "📤 発注サイト" : "🏢 発注先";
+  var lbl = (isUrl(it.ref)||supUrl(it.sup)) ? "📤 発注サイト" : "🏢 発注先";
   return '<button class="obtn" onclick="openSupplier(\''+it.id+'\')">'+lbl+'</button>';
 }
 // 要発注リストの各行の「発注した」(未発注) /「受領」(発注済み) ボタン
@@ -1088,7 +1089,8 @@ function orderBtnHtml(it){
 }
 function openSupplier(id){
   var it=itemById(id); if(!it) return;
-  if(isUrl(it.ref)){ window.open(it.ref,'_blank','noopener'); }
+  var u=isUrl(it.ref)?it.ref:supUrl(it.sup);
+  if(u){ window.open(u,'_blank','noopener'); }
   else { openDetail(id); }   // URLでないときは連絡先(電話/LINE等)を詳細で表示
 }
 function stepperHtml(id,field,label,val){
@@ -1241,6 +1243,10 @@ function distinct(key,extra){
   (extra||[]).forEach(function(v){ if(out.indexOf(v)<0) out.push(v); });
   return out;
 }
+// 発注先マスタ（data.json の suppliers）の発注先名。商品が0件でも選べるように各ドロップダウンへ合流させる。
+function masterSups(){ return (DATA.suppliers||[]).map(function(s){return s.name;}).filter(Boolean); }
+// 発注先名から購入URL（http）を引く。個々商品のrefが無いときの発注リンクの保険に使う。
+function supUrl(name){ var l=(DATA.suppliers||[]); for(var i=0;i<l.length;i++){ if(l[i].name===name && l[i].url) return l[i].url; } return ""; }
 function refHtml(ref){
   if(!ref) return "—";
   if(isUrl(ref)) return '<a href="'+esc(ref)+'" target="_blank" rel="noopener">開く</a>';
@@ -1263,7 +1269,7 @@ function renderDetail(id){
   var ord=it.ordered?'<span class="ordtag">発注済み'+(it.oeta?("・納品予定 "+mdstr(it.oeta)):"")+'</span>':'';
   // 選択肢
   var catOpts=distinct('cat',['未分類']); if(catOpts.indexOf(it.cat)<0 && it.cat) catOpts.push(it.cat);
-  var supOpts=distinct('sup',['その他']); if(supOpts.indexOf(it.sup)<0 && it.sup) supOpts.push(it.sup);
+  var supOpts=distinct('sup',masterSups().concat(['その他'])); if(supOpts.indexOf(it.sup)<0 && it.sup) supOpts.push(it.sup);
   var freqOpts=['','毎日','月・水・金','週一(月)'];
   // 上部アクション（AppSheet: リンクを開く／在庫ダッシュボードを見る）
   var openLink = isUrl(it.ref) ? '<button class="pbtn o" onclick="window.open(\''+esc(it.ref)+'\',\'_blank\')">🔗 リンクを開く（発注サイト）</button>' : '';
@@ -1316,7 +1322,7 @@ function doDelete(id){
 }
 
 function openAdd(){
-  var set={}; DATA.items.forEach(function(it){ if(it.sup)set[it.sup]=1; }); var slist=Object.keys(set); if(slist.indexOf("その他")<0) slist.push("その他");
+  var set={}; DATA.items.forEach(function(it){ if(it.sup)set[it.sup]=1; }); masterSups().forEach(function(nm){ set[nm]=1; }); var slist=Object.keys(set); if(slist.indexOf("その他")<0) slist.push("その他");
   var cset={}; DATA.items.forEach(function(it){ if(it.cat)cset[it.cat]=1; }); var clist=Object.keys(cset); if(clist.indexOf("未分類")<0) clist.push("未分類");
   function opts(arr,def){ return arr.map(function(a){ return '<option'+(a===def?" selected":"")+'>'+esc(a)+'</option>'; }).join(""); }
   var freqAddOpts=['','毎日','月・水・金','週一(月)'].map(function(f){ return '<option value="'+esc(f)+'">'+(f===''?'（未設定）':esc(f))+'</option>'; }).join("");
