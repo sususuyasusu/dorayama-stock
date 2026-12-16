@@ -475,6 +475,7 @@
 
 <div class="modal" id="detail"><div class="sheet" id="detailBody"></div></div>
 <div class="modal" id="addm"><div class="sheet" id="addBody"></div></div>
+<div class="modal" id="supm"><div class="sheet" id="supBody"></div></div>
 <div class="modal" id="histm"><div class="sheet" id="histBody"></div></div>
 <input type="file" id="imgfile" accept="image/*" style="display:none" onchange="onImgPick(this)">
 <input type="file" id="a_imgfile" accept="image/*" style="display:none" onchange="onAddImgPick(this)">
@@ -1245,28 +1246,92 @@ function distinct(key,extra){
   (extra||[]).forEach(function(v){ if(out.indexOf(v)<0) out.push(v); });
   return out;
 }
-// 発注先の選択肢。一番下に「＋ 新しい発注先を入力…」を足し、選ぶとその場で手入力できる。
-// 入力した名前は商品に保存され、distinctで他商品の候補にも自動で出る（発注先マスタへの登録は不要）。
+// 発注先の選択肢。一番下に「＋ 新しい発注先を登録…」を足し、選ぶとURL・連絡先も入れて台帳に登録できる。
 function supSelRow(id,cur,opts){
   var o=opts.map(function(v){ var lb=(v===""?"（未設定）":v); return '<option value="'+esc(v)+'"'+(v===(cur||"")?" selected":"")+'>'+esc(lb)+'</option>'; }).join("");
-  o+='<option value="__NEW__">＋ 新しい発注先を入力…</option>';
+  o+='<option value="__NEW__">＋ 新しい発注先を登録…</option>';
   return '<div class="frow"><span class="k">発注先</span><span class="ed" id="supcell-'+id+'">'
     +'<select class="selr" onchange="onSupSel(\''+id+'\',this)">'+o+'</select></span></div>';
 }
 function onSupSel(id,sel){
-  if(sel.value==="__NEW__") showSupNewInput(id,"");
+  if(sel.value==="__NEW__") openSupAdd({mode:'detail',id:id});   // URL等も入れられる登録画面を開く
   else setText(id,"sup",sel.value);
 }
-function showSupNewInput(id,val){
-  var cell=document.getElementById('supcell-'+id); if(!cell) return;
-  cell.innerHTML='<input class="txt" type="text" placeholder="発注先名を入力" value="'+esc(val||"")+'"'
-    +' onkeydown="if(event.key===\'Enter\'){this.blur();}" onblur="saveSupNew(\''+id+'\',this.value)">';
+
+// カテゴリーの選択肢。一番下に「＋ 新規入力…」を足し、選ぶとその場で手入力できる（URLは無し）。
+// 入力した種類は商品に保存され、distinctで他商品の候補にも自動で出る。
+function catSelRow(id,cur,opts){
+  var o=opts.map(function(v){ var lb=(v===""?"（未設定）":v); return '<option value="'+esc(v)+'"'+(v===(cur||"")?" selected":"")+'>'+esc(lb)+'</option>'; }).join("");
+  o+='<option value="__NEW__">＋ 新規入力…</option>';
+  return '<div class="frow"><span class="k">カテゴリー</span><span class="ed" id="catcell-'+id+'">'
+    +'<select class="selr" onchange="onCatSel(\''+id+'\',this)">'+o+'</select></span></div>';
+}
+function onCatSel(id,sel){
+  if(sel.value==="__NEW__") showCatNewInput(id,"");
+  else setText(id,"cat",sel.value);
+}
+function showCatNewInput(id,val){
+  var cell=document.getElementById('catcell-'+id); if(!cell) return;
+  cell.innerHTML='<input class="txt" type="text" placeholder="カテゴリー名を入力" value="'+esc(val||"")+'"'
+    +' onkeydown="if(event.key===\'Enter\'){this.blur();}" onblur="saveCatNew(\''+id+'\',this.value)">';
   var inp=cell.querySelector('input'); if(inp) inp.focus();
 }
-function saveSupNew(id,val){
+function saveCatNew(id,val){
   val=(""+val).trim();
   if(!val){ renderDetail(id); return; }   // 空ならやめて元のドロップダウンに戻す
-  setText(id,"sup",val);                  // 新しい発注先名を商品に保存
+  setText(id,"cat",val);                  // 新しいカテゴリー名を商品に保存
+}
+
+// ===== 発注先の登録（URL・連絡先も入れて台帳=発注先マスタに保存） =====
+var SUP_CTX=null; // {mode:'detail',id:...} または {mode:'add'}
+function openSupAdd(ctx, presetName){
+  SUP_CTX=ctx;
+  document.getElementById('supBody').innerHTML=
+     '<div class="shead"><div class="nm">発注先を登録</div><button class="x" onclick="closeSupAdd()">✕</button></div>'
+    +'<div class="frm">'
+    +'<label>発注先名 *</label><input id="sa_name" type="text" autocomplete="off" value="'+esc(presetName||"")+'">'
+    +'<label>発注サイトURL または 連絡先（任意）</label><input id="sa_contact" type="text" autocomplete="off" placeholder="https://…／電話・LINE・メールなど">'
+    +'<label>備考（任意）</label><input id="sa_note" type="text" autocomplete="off">'
+    +'<div style="font-size:11.5px;color:var(--sub);font-weight:700;margin-top:8px;line-height:1.6">※ URL（https://…）を入れると、その発注先の商品で「発注サイト」ボタンが使えます。<br>ログインID・パスワードはこの画面では扱いません（必要なら台帳に直接ご記入ください）。</div>'
+    +'</div>'
+    +'<div class="acts"><button class="pbtn p" id="sa_save" onclick="submitSupAdd()">登録する</button></div>';
+  document.getElementById('supm').className="modal show"; sfx('open');
+  var n=document.getElementById('sa_name'); if(n && !presetName) n.focus();
+}
+function closeSupAdd(keep){
+  var ctx=SUP_CTX; document.getElementById('supm').className="modal"; SUP_CTX=null;
+  if(!keep){
+    if(ctx && ctx.mode==='add'){ var sel=document.getElementById('a_sup'); if(sel && sel.value==='__NEW__') sel.value='その他'; }
+    if(ctx && ctx.mode==='detail'){ renderDetail(ctx.id); }   // 「＋新しい発注先」表示を元のドロップダウンに戻す
+  }
+}
+function submitSupAdd(){
+  var name=(document.getElementById('sa_name').value||"").trim();
+  if(!name){ toast("発注先名を入れてください"); return; }
+  if(!GAS_URL){ toast("保存はMacで1回承認後に有効になります"); return; }
+  var contact=(document.getElementById('sa_contact').value||"").trim();
+  var note=(document.getElementById('sa_note').value||"").trim();
+  var ctx=SUP_CTX;
+  var btn=document.getElementById('sa_save'); btn.className="pbtn p busy";
+  gasJsonp({action:"addsupplier",name:name,contact:contact,note:note},function(resp){
+    if(resp&&resp.ok&&resp.supplier){
+      var sp=resp.supplier, found=false;   // SUPPLIERSに即反映（発注サイトURLがこのセッションで即使える）
+      for(var i=0;i<SUPPLIERS.length;i++){ if(SUPPLIERS[i].name===sp.name){ SUPPLIERS[i]=sp; found=true; break; } }
+      if(!found) SUPPLIERS.push(sp);
+      sfx('success');
+      toast(resp.updated?("「"+sp.name+"」を更新しました"):("「"+sp.name+"」を登録しました"));
+      closeSupAdd(true);
+      if(ctx && ctx.mode==='detail') setText(ctx.id,"sup",sp.name);
+      else if(ctx && ctx.mode==='add') applyAddSup(sp.name);
+    } else { btn.className="pbtn p"; toast(saveErr(resp)); }
+  });
+}
+// 追加フォームの発注先selectに新しい名前を足して選択状態にする
+function applyAddSup(name){
+  var sel=document.getElementById('a_sup'); if(!sel) return;
+  var exists=false; for(var i=0;i<sel.options.length;i++){ if(sel.options[i].value===name||sel.options[i].text===name){ exists=true; break; } }
+  if(!exists){ var o=document.createElement('option'); o.value=name; o.text=name; sel.add(o, sel.options[sel.options.length-1]); } // __NEW__の前に挿入
+  sel.value=name;
 }
 // 発注先マスタ（data.json の suppliers）の発注先名。商品が0件でも選べるように各ドロップダウンへ合流させる。
 function masterSups(){ return (SUPPLIERS||[]).map(function(s){return s.name;}).filter(Boolean); }
@@ -1312,7 +1377,7 @@ function renderDetail(id){
     +'<div class="acts"><button class="pbtn o" onclick="pickImg(\''+it.id+'\')">📷 写真を追加・変更</button>'+openLink+'</div>'
     +edTextRow(it.id,"name","商品名",it.name,"")
     +'<div class="frow"><span class="k">商品ID</span><span class="idv">'+esc(it.id)+'</span></div>'
-    +selRow(it.id,"cat","カテゴリー",it.cat,catOpts)
+    +catSelRow(it.id,it.cat,catOpts)
     +supSelRow(it.id,it.sup,supOpts)
     +selRow(it.id,"freq","発注確認頻度",it.freq,freqOpts)
     +edRow(it.id,"w","倉庫数量",it.w)
@@ -1360,9 +1425,9 @@ function openAdd(){
     +'<button type="button" class="pbtn o" id="a_pick" onclick="pickAddImg()">📷 写真を選ぶ</button>'
     +'<button type="button" class="pbtn g" id="a_imgclr" onclick="clearAddImg()" style="display:none">取り消し</button></div>'
     +'<label>商品名 *</label><input id="a_name" type="text" autocomplete="off">'
-    +'<label>カテゴリー</label><select id="a_cat">'+opts(clist,clist[0]||"未分類")+'</select>'
-    +'<label>発注先</label><select id="a_sup" onchange="onAddSupSel(this)">'+opts(slist,"その他")+'<option value="__NEW__">＋ 新しい発注先を入力…</option></select>'
-    +'<input id="a_sup_new" type="text" placeholder="新しい発注先名を入力" autocomplete="off" style="display:none;margin-top:6px">'
+    +'<label>カテゴリー</label><select id="a_cat" onchange="onAddCatSel(this)">'+opts(clist,clist[0]||"未分類")+'<option value="__NEW__">＋ 新規入力…</option></select>'
+    +'<input id="a_cat_new" type="text" placeholder="新しいカテゴリー名を入力" autocomplete="off" style="display:none;margin-top:6px">'
+    +'<label>発注先</label><select id="a_sup" onchange="onAddSupSel(this)">'+opts(slist,"その他")+'<option value="__NEW__">＋ 新しい発注先を登録…</option></select>'
     +'<label>発注確認頻度</label><select id="a_freq">'+freqAddOpts+'</select>'
     +'<label>倉庫数量</label><input id="a_w" type="number" inputmode="decimal" value="0">'
     +'<label>店舗在庫</label><input id="a_s" type="number" inputmode="decimal" value="0">'
@@ -1379,9 +1444,13 @@ function openAdd(){
   document.getElementById('addm').className="modal show"; sfx('open');
 }
 function closeAdd(){ PENDING_ADD_IMG=""; document.getElementById('addm').className="modal"; }
-// 追加フォームで「＋ 新しい発注先を入力…」を選んだら手入力欄を出す。
+// 追加フォームで「＋ 新しい発注先を登録…」を選んだら、URL等も入れられる登録画面を開く。
 function onAddSupSel(sel){
-  var inp=document.getElementById('a_sup_new'); if(!inp) return;
+  if(sel.value==="__NEW__") openSupAdd({mode:'add'});
+}
+// 追加フォームで「＋ 新規入力…」を選んだらカテゴリーの手入力欄を出す。
+function onAddCatSel(sel){
+  var inp=document.getElementById('a_cat_new'); if(!inp) return;
   if(sel.value==="__NEW__"){ inp.style.display="block"; inp.focus(); }
   else { inp.style.display="none"; inp.value=""; }
 }
@@ -1390,10 +1459,12 @@ function submitAdd(){
   if(!name){ toast("商品名を入れてください"); return; }
   if(!GAS_URL){ toast("保存はMacで1回承認後に有効になります"); return; }
   var supSel=document.getElementById('a_sup'); var supVal=supSel.value;
-  if(supVal==="__NEW__") supVal=(document.getElementById('a_sup_new').value||"").trim();  // 手入力名を採用
+  if(supVal==="__NEW__") supVal="その他";   // 登録画面を使わず未確定なら「その他」に
+  var catSel=document.getElementById('a_cat'); var catVal=catSel.value;
+  if(catVal==="__NEW__") catVal=(document.getElementById('a_cat_new').value||"").trim()||"未分類";  // 手入力名を採用
   var btn=document.getElementById('a_save'); btn.className="pbtn p busy";
   gasJsonp({action:"add",name:name,
-    cat:document.getElementById('a_cat').value, sup:supVal,
+    cat:catVal, sup:supVal,
     freq:document.getElementById('a_freq').value,
     w:document.getElementById('a_w').value, s:document.getElementById('a_s').value,
     min:document.getElementById('a_min').value, lead:document.getElementById('a_lead').value, lot:document.getElementById('a_lot').value,
