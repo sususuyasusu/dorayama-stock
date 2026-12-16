@@ -486,6 +486,8 @@
 var TOKEN = "dorayama-zaiko-2026";
 var STATE = { tab:"要発注", cat:"すべて", sup:"すべて", group:null, q:"" };
 var DATA = null, GAS_URL = "", IMG_BY_ID = {}, PRICE_BY_ID = {}, CHECKED = {}, LAST_ACT = 0, OPEN_ID = null, PENDING_ADD_IMG = "";
+// 発注先マスタ（data.json の suppliers）。GASのliveデータには含まれず上書きで消えるので、DATAと別に保持する。
+var SUPPLIERS = [];
 var ANIM_SIG = null, ANIM_LASTTAB = null;
 // 数字のカウントアップ演出
 function countUp(el, to, dur, delay, yen){
@@ -1244,9 +1246,9 @@ function distinct(key,extra){
   return out;
 }
 // 発注先マスタ（data.json の suppliers）の発注先名。商品が0件でも選べるように各ドロップダウンへ合流させる。
-function masterSups(){ return (DATA.suppliers||[]).map(function(s){return s.name;}).filter(Boolean); }
+function masterSups(){ return (SUPPLIERS||[]).map(function(s){return s.name;}).filter(Boolean); }
 // 発注先名から購入URL（http）を引く。個々商品のrefが無いときの発注リンクの保険に使う。
-function supUrl(name){ var l=(DATA.suppliers||[]); for(var i=0;i<l.length;i++){ if(l[i].name===name && l[i].url) return l[i].url; } return ""; }
+function supUrl(name){ var l=(SUPPLIERS||[]); for(var i=0;i<l.length;i++){ if(l[i].name===name && l[i].url) return l[i].url; } return ""; }
 function refHtml(ref){
   if(!ref) return "—";
   if(isUrl(ref)) return '<a href="'+esc(ref)+'" target="_blank" rel="noopener">開く</a>';
@@ -1637,6 +1639,7 @@ function boot(){
     document.getElementById('banner').className = GAS_URL ? "banner" : "banner show";
   }).catch(function(){}).finally(function(){
     fetch('data.json?t='+Date.now()).then(function(r){return r.json();}).then(function(d){
+      if(d && d.suppliers) SUPPLIERS = d.suppliers;
       applyData(d);
       if(GAS_URL){ gasLoad(function(live){ if(live && live.items && live.items.length) applyData(live); }); }
     }).catch(function(){
