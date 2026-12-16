@@ -1485,7 +1485,7 @@ function submitAdd(){
 function reloadLive(){ if(!GAS_URL) return; gasLoad(function(live){ if(live&&live.items&&live.items.length){ applyData(live); if(OPEN_ID) renderDetail(OPEN_ID); } }); }
 // 全端末同期：一定間隔で最新データを取り込む（操作中・画面を開いている間は見送り、スクロール位置は維持）
 function anyModalOpen(){
-  var ms=['detail','addm','histm'];
+  var ms=['detail','addm','supm','histm'];
   for(var i=0;i<ms.length;i++){ var m=document.getElementById(ms[i]); if(m && String(m.className).indexOf('show')>=0) return true; }
   var lb=document.getElementById('lbox'); if(lb && lb.style.display==='flex') return true;
   return false;
